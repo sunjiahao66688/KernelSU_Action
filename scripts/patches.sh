@@ -331,6 +331,16 @@ hooks_patch_apply() {
 		done
 	fi
 
+	# KSU-Next legacy refuses to build manual mode unless kernel/reboot.c calls
+	# ksu_handle_sys_reboot (its Kbuild greps for it and errors out otherwise),
+	# and none of the hook patches above carry that call site. Harmless for
+	# variants that never look for it.
+	if [ -f "${KERNEL_DIR}/kernel/reboot.c" ] &&
+		! grep -q ksu_handle_sys_reboot "${KERNEL_DIR}/kernel/reboot.c"; then
+		apply_patch "${REPO_ROOT}/patches/ksu_reboot_hook.patch" 1 \
+			|| warn "ksu reboot hook did not apply; manual-hook variants may fail their hook check"
+	fi
+
 	# Fall back to the in-repo sed script, which is what this action shipped
 	# historically and still works for the 4.9-5.4 KernelSU 0.9.x hook API.
 	info "falling back to the bundled legacy hook script"

@@ -115,6 +115,32 @@ ksu_install() {
 		warn "Pin KSU_REF (e.g. a tag) if you need reproducible builds."
 	fi
 
+	# Some vendor trees already ship KernelSU: a vendored submodule plus a
+	# committed drivers/kernelsu symlink pointing at it. Both break a fresh
+	# install in a way that fails silently rather than loudly:
+	#   * setup.sh skips cloning when its target directory already exists, so it
+	#     would keep operating on the vendored checkout,
+	#   * and `ln -sf` follows an existing symlink-to-directory, creating the
+	#     link *inside* the old tree instead of replacing it.
+	# The build would then compile the old KernelSU while the log says the new
+	# variant was installed. Drop both before handing over to setup.sh.
+	local link="${KERNEL_DIR}/drivers/kernelsu"
+	if [ -L "$link" ]; then
+		local old_target
+		old_target=$(readlink "$link" 2>/dev/null || echo '?')
+		rm -f "$link"
+		info "removed stale drivers/kernelsu symlink (pointed at ${old_target})"
+	fi
+	local target="$KERNEL_DIR/$dir"
+	if [ -d "${target}/.git" ]; then
+		local origin
+		origin=$(git -C "$target" remote get-url origin 2>/dev/null || true)
+		if [ "$origin" != "$repo" ]; then
+			rm -rf "$target"
+			warn "removed vendored ${dir} checkout from ${origin:-unknown}"
+		fi
+	fi
+
 	# Run the variant's own installer.
 	local setup_url="https://raw.githubusercontent.com/${repo#https://github.com/}/${setup_ref}/kernel/setup.sh"
 	info "running ${setup_url}"
@@ -140,6 +166,12 @@ ksu_install() {
 	# link fails with every ksu_handle_* symbol undefined.  Normalize any stale
 	# rule to the symbol declared by the installed Kconfig.
 	local driver_makefile="${KERNEL_DIR}/drivers/Makefile"
+	# Trees that vendored KernelSU often hard-wire it with obj-y, which ignores
+	# CONFIG_KSU and would duplicate the guarded rule added below.
+	if grep -qE '^[[:space:]]*obj-(y|m)[[:space:]]*\+=[[:space:]]*kernelsu/?[[:space:]]*$' "$driver_makefile"; then
+		sed -i -E 's@^[[:space:]]*obj-(y|m)[[:space:]]*\+=[[:space:]]*kernelsu/?[[:space:]]*$@obj-$(CONFIG_KSU) += kernelsu/@' "$driver_makefile"
+		warn "replaced hard-wired kernelsu rule in drivers/Makefile with CONFIG_KSU guard"
+	fi
 	if ! grep -qE '^[[:space:]]*obj-\$\(CONFIG_KSU\)[[:space:]]*\+=[[:space:]]*kernelsu/?[[:space:]]*$' "$driver_makefile"; then
 		if grep -qE '^[[:space:]]*obj-\$\(CONFIG_[A-Z0-9_]+\)[[:space:]]*\+=[[:space:]]*kernelsu/?[[:space:]]*$' "$driver_makefile"; then
 			sed -i -E 's@^[[:space:]]*obj-\$\(CONFIG_[A-Z0-9_]+\)[[:space:]]*\+=[[:space:]]*kernelsu/?[[:space:]]*$@obj-$(CONFIG_KSU) += kernelsu/@' "$driver_makefile"
