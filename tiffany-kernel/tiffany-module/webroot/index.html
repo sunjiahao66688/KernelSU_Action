@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TiFFany 调优</title>
+<style>
+  :root{
+    --bg:#0e1116; --card:#171c24; --card2:#1e2530; --fg:#e6edf3; --dim:#8b97a8;
+    --acc:#3fb6ff; --ok:#2ecc71; --warn:#f0b429; --bad:#ff5d5d; --line:#2a3340;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.5 -apple-system,"PingFang SC","Segoe UI",Roboto,sans-serif;
+    padding:14px 14px 40px;max-width:720px;margin:0 auto}
+  h1{font-size:18px;margin:4px 0 2px;display:flex;align-items:center;gap:8px}
+  h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--acc);font-weight:600;letter-spacing:.3px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kv{background:var(--card2);border-radius:8px;padding:8px 10px}
+  .kv .k{color:var(--dim);font-size:11px}
+  .kv .v{font-size:15px;font-weight:600;margin-top:2px;word-break:break-all}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:0}
+  .row label{color:var(--fg)}
+  .row .hint{color:var(--dim);font-size:11px;display:block}
+  input[type=number],input[type=text],select,textarea{
+    background:var(--card2);border:1px solid var(--line);color:var(--fg);
+    border-radius:8px;padding:8px 10px;font-size:14px;min-width:110px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+  textarea{width:100%;min-height:56px;resize:vertical;font-family:monospace;font-size:12px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  button{flex:1 1 46%;background:var(--acc);color:#04121d;border:0;border-radius:9px;
+    padding:11px 10px;font-size:14px;font-weight:600;cursor:pointer}
+  button.ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
+  button:active{transform:scale(.98)}
+  .sw{position:relative;width:46px;height:26px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw span{position:absolute;inset:0;background:#39424f;border-radius:26px;transition:.2s}
+  .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;
+    background:#fff;border-radius:50%;transition:.2s}
+  .sw input:checked + span{background:var(--acc)}
+  .sw input:checked + span:before{transform:translateX(20px)}
+  pre{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:10px;
+    font-size:11px;line-height:1.45;color:#b6c2d1;overflow:auto;max-height:180px;margin:0;white-space:pre-wrap}
+  .tag{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--dim);
+    border-radius:6px;padding:1px 7px;font-size:11px;margin:2px 4px 2px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000d;
+    color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;
+    transition:.25s;max-width:90%;text-align:center}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<h1><span class="dot" id="dot"></span>TiFFany 调优</h1>
+<div class="sub">小米5X · MIUI14 移植 · KernelSU 模块控制台</div>
+
+<div class="card">
+  <h2>实时状态</h2>
+  <div class="grid">
+    <div class="kv"><div class="k">ZRAM</div><div class="v" id="s-zram">--</div></div>
+    <div class="kv"><div class="k">内存可用</div><div class="v" id="s-mem">--</div></div>
+    <div class="kv"><div class="k">CPU 最高频</div><div class="v" id="s-cpu">--</div></div>
+    <div class="kv"><div class="k">CPU 温度</div><div class="v" id="s-temp">--</div></div>
+    <div class="kv"><div class="k">电池温度</div><div class="v" id="s-batt">--</div></div>
+    <div class="kv"><div class="k">充电电流上限</div><div class="v" id="s-chg">--</div></div>
+  </div>
+  <div style="margin-top:10px">
+    <div class="k" style="color:var(--dim);font-size:11px;margin-bottom:4px">已压制 app</div>
+    <div id="s-restrict"><span class="tag">无</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>参数设置</h2>
+  <div class="row">
+    <div><label>ZRAM 大小</label><span class="hint">MB，推荐 1800</span></div>
+    <input type="number" id="c-zram" min="512" max="3072" step="128">
+  </div>
+  <div class="row">
+    <div><label>CPU 日常最高频</label><span class="hint">降频更省电</span></div>
+    <select id="c-cpu">
+      <option value="1401600">1.4 GHz</option>
+      <option value="1689600">1.68 GHz</option>
+      <option value="1804800">1.8 GHz</option>
+      <option value="1958400">1.95 GHz</option>
+      <option value="2016000">2.0 GHz（满频）</option>
+    </select>
+  </div>
+  <div class="row">
+    <div><label>充电限流</label><span class="hint">越小越凉</span></div>
+    <select id="c-chg">
+      <option value="0">不限</option>
+      <option value="1000000">1.0 A</option>
+      <option value="1500000">1.5 A</option>
+      <option value="2000000">2.0 A</option>
+    </select>
+  </div>
+  <div class="row">
+    <div><label>动画缩放</label><span class="hint">0.5 更快</span></div>
+    <select id="c-anim">
+      <option value="0">关闭</option>
+      <option value="0.5">0.5x</option>
+      <option value="0.75">0.75x</option>
+      <option value="1">1x</option>
+    </select>
+  </div>
+  <div class="row">
+    <div><label>去 MIUI 冗余</label><span class="hint">aggressive 更狠</span></div>
+    <select id="c-debloat">
+      <option value="normal">保守</option>
+      <option value="aggressive">激进</option>
+    </select>
+  </div>
+  <div class="row">
+    <div><label>自控温控</label><span class="hint">按温度自动降频</span></div>
+    <label class="sw"><input type="checkbox" id="c-thermal"><span></span></label>
+  </div>
+  <div class="row">
+    <div><label>常开省电模式</label><span class="hint">限制后台，最省电</span></div>
+    <label class="sw"><input type="checkbox" id="c-lowpower"><span></span></label>
+  </div>
+  <div class="row">
+    <div><label>App 后台压制</label><span class="hint">appops + 待机桶</span></div>
+    <label class="sw"><input type="checkbox" id="c-restrict"><span></span></label>
+  </div>
+  <div class="row">
+    <div><label>压制力度</label><span class="hint">aggressive 可能影响推送</span></div>
+    <select id="c-tier">
+      <option value="light">light</option>
+      <option value="normal">normal</option>
+      <option value="aggressive">aggressive</option>
+    </select>
+  </div>
+  <div style="margin-top:10px">
+    <div class="k" style="color:var(--dim);font-size:11px;margin-bottom:4px">压制列表（空格分隔包名）</div>
+    <textarea id="c-list"></textarea>
+  </div>
+  <div class="btns">
+    <button onclick="saveApply()">保存并应用</button>
+    <button class="ghost" onclick="refresh()">刷新状态</button>
+    <button class="ghost" onclick="doTrim()">立即清后台</button>
+    <button class="ghost" onclick="restartThermal()">重启温控</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>日志</h2>
+  <pre id="logs">加载中…</pre>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MOD = "/data/adb/modules/tiffany_tune";
+const CFG = MOD + "/config.conf";
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1800);
+  try{ if(window.ksu && ksu.toast) ksu.toast(msg); }catch(e){}
+}
+
+function exec(cmd){
+  return new Promise(resolve=>{
+    try{
+      const r = window.ksu ? ksu.exec(cmd) : null;
+      if(!r){ resolve({errno:-1, stdout:'', stderr:'ksu 未就绪'}); return; }
+      if(typeof r.then === 'function'){ r.then(x=>resolve(x||{})).catch(e=>resolve({errno:-1,stdout:'',stderr:String(e)})); }
+      else resolve(r);
+    }catch(e){ resolve({errno:-1,stdout:'',stderr:String(e)}); }
+  });
+}
+
+function fmtMB(bytes){ return (bytes/1048576).toFixed(0) + " MB"; }
+
+async function refresh(){
+  const script = `
+echo "@@ZRAM"
+cat /sys/block/zram0/disksize 2>/dev/null
+echo "@@MEM"
+grep -E 'MemTotal|MemAvailable' /proc/meminfo 2>/dev/null
+echo "@@CPU"
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null
+echo "@@TEMP"
+for z in /sys/class/thermal/thermal_zone*; do
+  t=$(cat $z/type 2>/dev/null); v=$(cat $z/temp 2>/dev/null)
+  case "$t" in *cpu*|apc*) echo "cpu $v";; battery) echo "battery $v";; esac
+done
+echo "@@CHG"
+for n in /sys/class/power_supply/battery/constant_charge_current_max /sys/class/power_supply/usb/current_max; do
+  [ -f "$n" ] && echo "$n $(cat $n 2>/dev/null)"
+done
+echo "@@RESTRICT"
+cat /data/adb/tiffany-tune-restricted.txt 2>/dev/null
+echo "@@LOG"
+echo "--- tune ---"; tail -n 4 /data/local/tmp/tiffany-tune.log 2>/dev/null
+echo "--- thermal ---"; tail -n 4 /data/local/tmp/tiffany-thermal.log 2>/dev/null
+`;
+  const r = await exec(script);
+  const out = r.stdout || "";
+  const sec = {};
+  let cur = null;
+  out.split("\n").forEach(line=>{
+    if(line.startsWith("@@")){ cur = line.slice(2); sec[cur] = []; }
+    else if(cur){ sec[cur].push(line); }
+  });
+  const g = k => (sec[k]||[]).join("\n").trim();
+
+  const zram = parseInt(g("ZRAM")) || 0;
+  document.getElementById('s-zram').textContent = zram ? fmtMB(zram) : "未启用";
+
+  const mem = g("MEM");
+  const av = /MemAvailable:\s+(\d+)/.exec(mem);
+  document.getElementById('s-mem').textContent = av ? (parseInt(av[1])/1024).toFixed(0)+" MB" : "--";
+
+  const cpu = parseInt(g("CPU"));
+  document.getElementById('s-cpu').textContent = cpu ? (cpu/1000000).toFixed(2)+" GHz" : "--";
+
+  let maxCpu = 0, batt = 0;
+  g("TEMP").split("\n").forEach(l=>{
+    const [k,v] = l.split(/\s+/); const n = parseInt(v);
+    if(k==="cpu" && n>maxCpu) maxCpu = n;
+    if(k==="battery" && n>batt) batt = n;
+  });
+  document.getElementById('s-temp').textContent = maxCpu ? (maxCpu/1000).toFixed(1)+" ℃" : "--";
+  document.getElementById('s-batt').textContent = batt ? (batt/1000).toFixed(1)+" ℃" : "--";
+
+  const chg = g("CHG").split("\n").filter(Boolean).pop() || "";
+  const chgVal = chg.split(/\s+/).pop();
+  document.getElementById('s-chg').textContent = chgVal && /^\d+$/.test(chgVal)
+    ? (parseInt(chgVal)/1000).toFixed(0)+" mA" : "不限/未知";
+
+  const rl = g("RESTRICT").split("\n").filter(Boolean);
+  document.getElementById('s-restrict').innerHTML = rl.length
+    ? rl.map(p=>`<span class="tag">${p}</span>`).join("")
+    : '<span class="tag">无</span>';
+
+  document.getElementById('logs').textContent = g("LOG") || "(无日志)";
+  document.getElementById('dot').style.background = zram ? 'var(--ok)' : 'var(--bad)';
+}
+
+async function loadConfig(){
+  const r = await exec(`cat ${CFG} 2>/dev/null`);
+  const txt = r.stdout || "";
+  const val = k => { const m = new RegExp('^'+k+'=(.*)$','m').exec(txt); return m ? m[1].trim().replace(/^"|"$/g,'') : null; };
+  const setV = (id,v)=>{ if(v!==null) document.getElementById(id).value = v; };
+  const setC = (id,v)=>{ if(v!==null) document.getElementById(id).checked = (v==='1'); };
+
+  setV('c-zram', val('ZRAM_SIZE_MB'));
+  setV('c-cpu', val('CPU_MAX_FREQ'));
+  setV('c-chg', val('CHARGE_LIMIT_UA'));
+  setV('c-anim', val('ANIM_SCALE'));
+  setV('c-debloat', val('DEBLOAT_LEVEL'));
+  setV('c-tier', val('RESTRICT_TIER'));
+  setV('c-list', val('APP_RESTRICT_LIST'));
+  setC('c-thermal', val('ENABLE_THERMAL'));
+  setC('c-lowpower', val('FORCE_LOW_POWER'));
+  setC('c-restrict', val('APP_RESTRICT'));
+  if(!txt) toast("读不到 config.conf");
+}
+
+async function saveApply(){
+  const zram = document.getElementById('c-zram').value.trim();
+  const cpu = document.getElementById('c-cpu').value;
+  const chg = document.getElementById('c-chg').value;
+  const anim = document.getElementById('c-anim').value;
+  const debloat = document.getElementById('c-debloat').value;
+  const tier = document.getElementById('c-tier').value;
+  const list = document.getElementById('c-list').value.trim().replace(/\s+/g,' ');
+  const thermal = document.getElementById('c-thermal').checked ? 1 : 0;
+  const low = document.getElementById('c-lowpower').checked ? 1 : 0;
+  const restrict = document.getElementById('c-restrict').checked ? 1 : 0;
+
+  const content = `# 由 WebUI 生成 ${new Date().toLocaleString()}
+ZRAM_SIZE_MB=${zram}
+CPU_MAX_FREQ=${cpu}
+CHARGE_LIMIT_UA=${chg}
+ENABLE_THERMAL=${thermal}
+THERMAL_T1=70000
+THERMAL_T2=76000
+THERMAL_T3=82000
+ANIM_SCALE=${anim}
+FORCE_LOW_POWER=${low}
+DEBLOAT_LEVEL=${debloat}
+APP_RESTRICT=${restrict}
+RESTRICT_TIER=${tier}
+APP_RESTRICT_LIST="${list}"
+APP_IM_LIST="com.tencent.mm com.tencent.tim com.tencent.mobileqq"
+FREEZE_COMPAT=1
+`;
+
+  const b64 = btoa(unescape(encodeURIComponent(content)));
+  const r = await exec(`echo '${b64}' | base64 -d > ${CFG} && chmod 644 ${CFG} && echo OK`);
+  if((r.stdout||'').trim() !== 'OK'){ toast("写入失败"); return; }
+  toast("已保存，正在应用…");
+
+  await exec(`sh ${MOD}/tune.sh apply`);
+  await restartThermal(true);
+  await refresh();
+  toast("已应用");
+}
+
+async function doTrim(){
+  toast("清理中…");
+  await exec(`sh ${MOD}/tune.sh trim`);
+  await exec(`sh ${MOD}/tune.sh restrict`);
+  await refresh();
+  toast("已清理后台");
+}
+
+async function restartThermal(silent){
+  const cmd = `PIDF=/data/local/tmp/tiffany-thermal.pid
+[ -f $PIDF ] && kill $(cat $PIDF) 2>/dev/null
+nohup sh ${MOD}/thermal.sh >/dev/null 2>&1 &
+echo $! > $PIDF
+echo OK`;
+  const r = await exec(cmd);
+  if(!silent) toast((r.stdout||'').includes('OK') ? "温控已重启" : "温控重启失败");
+}
+
+(async function(){
+  await refresh();
+  await loadConfig();
+  setInterval(refresh, 20000);
+})();
+</script>
+</body>
+</html>

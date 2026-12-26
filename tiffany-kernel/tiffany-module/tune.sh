@@ -134,21 +134,84 @@ apply_powersave(){
 }
 
 apply_charge(){
-	local lim=${CHARGE_LIMIT_UA:-1500000} n
+	local lim=${CHARGE_LIMIT_UA:-1500000}
+	[ "$lim" = "0" ] && { log "charge limit skipped"; return; }
+	local n
 	for n in \
 		/sys/class/power_supply/battery/constant_charge_current_max \
 		/sys/class/power_supply/battery/constant_charge_current \
+		/sys/class/power_supply/battery/fast_charge_current \
+		/sys/class/power_supply/battery/input_current_max \
 		/sys/class/power_supply/main/constant_charge_current_max \
 		/sys/class/power_supply/usb/current_max \
+		/sys/class/power_supply/usb/input_current_max \
 		/sys/class/power_supply/pc_port/current_max \
 		/sys/class/power_supply/ac/current_max ; do
 		[ -w "$n" ] || continue
 		echo "$lim" >"$n" 2>/dev/null && log "charge_limit $n=$lim"
 	done
+	# 小米部分机型需要同时关掉“快充上限自增”
+	[ -w /sys/class/power_supply/battery/charge_control_limit ] && \
+		echo 0 > /sys/class/power_supply/battery/charge_control_limit 2>/dev/null
+}
+
+# ---- Freezeit / Thanox 墓碑检测 ----
+detect_freezer(){
+	pm list packages 2>/dev/null | grep -Eq 'package:(com\.freezeit|com\.yzy\.freezeit|io\.github\.tornaco\.thanox)'
+}
+
+# ---- App 后台压制：appops + standby bucket ----
+apply_app_restrict(){
+	[ "${APP_RESTRICT:-1}" = "1" ] || { log "app restrict disabled"; return; }
+	local tier=${RESTRICT_TIER:-normal} p i is_im has_freezer=0
+	local installed; installed=$(pm list packages 2>/dev/null | sed 's/^package://')
+	[ "${FREEZE_COMPAT:-1}" = "1" ] && detect_freezer && has_freezer=1
+	local rec=/data/adb/tiffany-tune-restricted.txt
+	: > "$rec"
+	log "app restrict: tier=$tier freezer=$has_freezer"
+	for p in ${APP_RESTRICT_LIST:-}; do
+		[ -n "$p" ] || continue
+		echo "$installed" | grep -qx "$p" || { log "skip(未安装) $p"; continue; }
+		is_im=0
+		for i in ${APP_IM_LIST:-}; do [ "$i" = "$p" ] && is_im=1; done
+		# 有墓碑 + IM：交给 Freezeit 冻结，不抢它的控制
+		if [ "$is_im" = "1" ] && [ "$has_freezer" = "1" ]; then
+			log "skip(墓碑接管) $p"; continue
+		fi
+		if [ "$is_im" = "1" ] && [ "$tier" != "aggressive" ]; then
+			# IM 保留推送：只降待机桶到 rare，不动唤醒/前台服务
+			am set-standby-bucket "$p" rare >>"$LOG" 2>&1
+			appops set "$p" RUN_ANY_IN_BACKGROUND allow >>"$LOG" 2>&1
+			log "rare(保留推送) $p"
+		else
+			# 非 IM 或 aggressive：关自启/关联唤醒，从源头少起子进程
+			appops set "$p" BOOT_COMPLETED ignore >>"$LOG" 2>&1
+			appops set "$p" START_FOREGROUND ignore >>"$LOG" 2>&1
+			appops set "$p" WAKE_LOCK ignore >>"$LOG" 2>&1
+			appops set "$p" RUN_IN_BACKGROUND ignore >>"$LOG" 2>&1
+			am set-standby-bucket "$p" restricted >>"$LOG" 2>&1
+			appops set "$p" RUN_ANY_IN_BACKGROUND ignore >>"$LOG" 2>&1
+			log "restricted $p"
+		fi
+		echo "$p" >> "$rec"
+	done
+}
+
+# ---- 立刻清一次后台进程(轻量，只杀可杀的后台) ----
+trim_bg(){
+	local p
+	for p in ${APP_RESTRICT_LIST:-}; do
+		[ -n "$p" ] || continue
+		am kill "$p" >/dev/null 2>&1
+	done
+	log "trim_bg done"
 }
 
 case "$1" in
 early) apply_zram; apply_vm; apply_io; apply_cpu ;;
-late)  apply_debloat; apply_anim; apply_powersave; apply_charge ;;
-*) log "usage: tune.sh early|late" ;;
+late)  apply_debloat; apply_anim; apply_powersave; apply_charge; apply_app_restrict ;;
+restrict) apply_app_restrict ;;
+trim) trim_bg ;;
+apply) apply_zram; apply_vm; apply_io; apply_cpu; apply_powersave; apply_charge; apply_app_restrict ;;
+*) log "usage: tune.sh early|late|restrict|trim|apply" ;;
 esac
