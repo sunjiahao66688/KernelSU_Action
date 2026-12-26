@@ -1,6 +1,6 @@
 id=tiffany_tune
 name=TiFFany 调优 (MIUI14/A13)
-version=v1.1
-versionCode=110
+version=v2.0
+versionCode=200
 author=trae
-description=自控温控 + ZRAM 1.8G + 温和限频 + 去MIUI冗余/动画 + 省电/自适应电池 + 充电限流 + App后台压制(appops/待机桶，兼容Freezeit墓碑)。含WebUI控制台，可查看状态/开关功能/调参数。检测MIUI再执行，可卸载回滚。
+description=自控温控 + ZRAM 1.8G + 温和限频 + 去MIUI冗余/动画 + 省电/自适应电池 + 充电限流 + App后台压制 + 自研墓碑(熄屏SIGSTOP冻结/doze/耗电记录/自检) + 日志遥测清理 + 电池网络优化 + LMK轻度调节/ART预编译。含WebUI控制台，可查看状态/开关功能/调参数。检测MIUI再执行，可卸载回滚。
