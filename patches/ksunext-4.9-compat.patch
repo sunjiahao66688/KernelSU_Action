@@ -1,0 +1,72 @@
+diff --git a/KernelSU-Next/kernel/Kbuild b/KernelSU-Next/kernel/Kbuild
+index 6c8c430a..4df3b38e 100644
+--- a/KernelSU-Next/kernel/Kbuild
++++ b/KernelSU-Next/kernel/Kbuild
+@@ -387,3 +387,6 @@ ccflags-y += -Wno-strict-prototypes -Wno-int-conversion -Wno-gcc-compat -Wno-mis
+ ccflags-y += -Wno-declaration-after-statement -Wno-unused-function -Wno-unused-variable
+ 
+ # Keep a new line here!! Because someone may append config
++
++# KernelSU-Next on pre-4.12 kernels: kvmalloc()/kvmalloc_array() shims
++ccflags-y += -include $(srctree)/drivers/kernelsu/compat/ksu_49_compat.h
+diff --git a/KernelSU-Next/kernel/compat/ksu_49_compat.h b/KernelSU-Next/kernel/compat/ksu_49_compat.h
+new file mode 100644
+index 00000000..22e34c7e
+--- /dev/null
++++ b/KernelSU-Next/kernel/compat/ksu_49_compat.h
+@@ -0,0 +1,39 @@
++/* 4.9/4.10/4.11 backports for KernelSU-Next legacy.
++ *
++ * kvmalloc()/kvmalloc_array() only exist since 4.12; these trees ship
++ * <linux/mm.h> only on newer kernels, so provide the same contract here:
++ * kmalloc first, vmalloc as the fallback for oversized allocations.
++ */
++#ifndef __KSU_49_COMPAT_H
++#define __KSU_49_COMPAT_H
++
++#include <linux/version.h>
++#include <linux/slab.h>
++#include <linux/vmalloc.h>
++#include <linux/poll.h>
++#include <linux/eventpoll.h>
++
++/* __poll_t arrived in 4.16; older file_operations.poll returns unsigned int. */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 16, 0)
++typedef unsigned int __poll_t;
++#endif
++
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
++static inline void *kvmalloc(size_t size, gfp_t flags)
++{
++	void *p = kmalloc(size, flags);
++
++	if (!p)
++		p = vmalloc(size);
++	return p;
++}
++
++static inline void *kvmalloc_array(size_t n, size_t size, gfp_t flags)
++{
++	if (size != 0 && n > (size_t)-1 / size)
++		return NULL;
++	return kvmalloc(n * size, flags);
++}
++#endif
++
++#endif /* __KSU_49_COMPAT_H */
+diff --git a/KernelSU-Next/kernel/infra/symbol_resolver.c b/KernelSU-Next/kernel/infra/symbol_resolver.c
+index 1b1cb46b..0dea6342 100644
+--- a/KernelSU-Next/kernel/infra/symbol_resolver.c
++++ b/KernelSU-Next/kernel/infra/symbol_resolver.c
+@@ -3,7 +3,11 @@
+ #include <linux/kallsyms.h>
+ #include <linux/module.h>
+ #include <linux/mm.h>
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
+ #include <linux/sched/signal.h>
++#else
++#include <linux/sched.h>
++#endif
+ #include <linux/slab.h>
+ #include <linux/sort.h>
+ #include <linux/string.h>

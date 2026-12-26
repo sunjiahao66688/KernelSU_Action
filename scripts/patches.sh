@@ -331,13 +331,21 @@ hooks_patch_apply() {
 		done
 	fi
 
+	# KernelSU-Next legacy still assumes a few >= 4.11/4.12 APIs on its
+	# non-GKI path: <linux/sched/signal.h>, kvmalloc() and __poll_t. Its own
+	# compat header does not cover those, so pre-4.12 trees fail to compile.
+	if [ "$variant" = "kernelsu-next" ] && ! ver_ge "$kver" "4.12"; then
+		( cd "$KERNEL_DIR" && apply_patch "${REPO_ROOT}/patches/ksunext-4.9-compat.patch" 1 ) \
+			|| warn "KernelSU-Next 4.9 compat patch did not apply; the build will likely fail"
+	fi
+
 	# KSU-Next legacy refuses to build manual mode unless kernel/reboot.c calls
 	# ksu_handle_sys_reboot (its Kbuild greps for it and errors out otherwise),
 	# and none of the hook patches above carry that call site. Harmless for
 	# variants that never look for it.
 	if [ -f "${KERNEL_DIR}/kernel/reboot.c" ] &&
 		! grep -q ksu_handle_sys_reboot "${KERNEL_DIR}/kernel/reboot.c"; then
-		apply_patch "${REPO_ROOT}/patches/ksu_reboot_hook.patch" 1 \
+		( cd "$KERNEL_DIR" && apply_patch "${REPO_ROOT}/patches/ksu_reboot_hook.patch" 1 ) \
 			|| warn "ksu reboot hook did not apply; manual-hook variants may fail their hook check"
 	fi
 
