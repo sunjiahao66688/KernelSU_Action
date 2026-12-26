@@ -13,6 +13,41 @@ is_miui(){
 	return 1
 }
 
+# ---------------- 机型校验（小米5X / tiffany）----------------
+device_ok(){
+	local d m
+	d="$(getprop ro.product.device 2>/dev/null) $(getprop ro.product.vendor.device 2>/dev/null) $(getprop ro.build.product 2>/dev/null) $(getprop ro.product.name 2>/dev/null)"
+	m="$(getprop ro.product.model 2>/dev/null) $(getprop ro.product.vendor.model 2>/dev/null)"
+	case "$d" in *tiffany*) return 0 ;; esac
+	case "$m" in *"Mi 5X"*|*"MI 5X"*|*5X*|*MDE2*) return 0 ;; esac
+	return 1
+}
+
+device_info(){
+	printf 'model=%s\ndevice=%s\nandroid=%s\nsdk=%s\n' \
+		"$(getprop ro.product.model 2>/dev/null)" \
+		"$(getprop ro.product.device 2>/dev/null)" \
+		"$(getprop ro.build.version.release 2>/dev/null)" \
+		"$(getprop ro.build.version.sdk 2>/dev/null)"
+	device_ok && printf 'match=1\n' || printf 'match=0\n'
+}
+
+device_gate(){
+	local model device
+	model="$(getprop ro.product.model 2>/dev/null)"
+	device="$(getprop ro.product.device 2>/dev/null)"
+	if device_ok; then
+		log "device ok: ${model:-?} / ${device:-?}"
+		return 0
+	fi
+	if [ "${DEVICE_STRICT:-0}" = "1" ]; then
+		log "device mismatch, strict skip: ${model:-?} / ${device:-?}"
+		return 1
+	fi
+	log "device mismatch (warn only): ${model:-?} / ${device:-?}"
+	return 0
+}
+
 # ---------------- ZRAM ----------------
 apply_zram(){
 	local dev=/dev/block/zram0
@@ -353,6 +388,11 @@ art_compile(){
 check(){
 	p(){ printf '%s|%s\n' "$1" "$2"; }
 	if is_miui; then p OK "MIUI 检测通过 ($(getprop ro.miui.ui.version.name 2>/dev/null))"; else p WARN "非 MIUI，部分功能会跳过"; fi
+	if device_ok; then
+		p OK "机型校验通过 ($(getprop ro.product.model 2>/dev/null) / $(getprop ro.product.device 2>/dev/null))"
+	else
+		p WARN "机型不是小米5X(tiffany)，当前 $(getprop ro.product.model 2>/dev/null) / $(getprop ro.product.device 2>/dev/null)"
+	fi
 
 	local dsz
 	dsz=$(cat /sys/block/zram0/disksize 2>/dev/null)
@@ -408,15 +448,16 @@ check(){
 }
 
 case "$1" in
-early) apply_zram; apply_zram_extra; apply_vm; apply_io; apply_cpu ;;
-late)  apply_debloat; apply_anim; apply_powersave; apply_charge; apply_app_restrict; \
+early) device_gate || exit 0; apply_zram; apply_zram_extra; apply_vm; apply_io; apply_cpu ;;
+late)  device_gate || exit 0; apply_debloat; apply_anim; apply_powersave; apply_charge; apply_app_restrict; \
        apply_logs; apply_battery_net; apply_perf; apply_lmk_mild; fstrim_weekly ;;
 restrict) apply_app_restrict ;;
 trim) trim_bg ;;
 art) art_compile ;;
 check) check ;;
-apply) apply_zram; apply_zram_extra; apply_vm; apply_io; apply_cpu; apply_debloat; apply_anim; \
+device) device_info ;;
+apply) device_gate || exit 0; apply_zram; apply_zram_extra; apply_vm; apply_io; apply_cpu; apply_debloat; apply_anim; \
        apply_powersave; apply_charge; apply_app_restrict; apply_logs; apply_battery_net; \
        apply_perf; apply_lmk_mild ;;
-*) log "usage: tune.sh early|late|restrict|trim|art|check|apply" ;;
+*) log "usage: tune.sh early|late|restrict|trim|art|check|device|apply" ;;
 esac

@@ -6,61 +6,79 @@
 <title>TiFFany 调优</title>
 <style>
   :root{
-    --bg:#0e1116; --card:#171c24; --card2:#1e2530; --fg:#e6edf3; --dim:#8b97a8;
-    --acc:#3fb6ff; --ok:#2ecc71; --warn:#f0b429; --bad:#ff5d5d; --line:#2a3340;
+    --bg:#f1f2f4; --card:#ffffff; --card2:#f6f7f9; --fg:#111214; --dim:#9a9ea6;
+    --acc:#3482ff; --ok:#16b364; --warn:#ff8f1f; --bad:#ff3b30; --line:#f0f1f3;
+    --shadow:0 1px 10px rgba(17,17,17,.05);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:var(--bg);color:var(--fg);
-    font:14px/1.5 -apple-system,"PingFang SC","Segoe UI",Roboto,sans-serif;
-    padding:14px 14px 40px;max-width:720px;margin:0 auto}
-  h1{font-size:18px;margin:4px 0 2px;display:flex;align-items:center;gap:8px}
-  h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-  .card h2{font-size:13px;margin:0 0 10px;color:var(--acc);font-weight:600;letter-spacing:.3px}
+    font:14px/1.55 "MiSans",-apple-system,"PingFang SC","Segoe UI",Roboto,sans-serif;
+    padding:16px 14px 40px;max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin:6px 0 2px;display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.3px}
+  h1 .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(22,179,100,.14)}
+  .sub{color:var(--dim);font-size:12.5px;margin-bottom:16px}
+  .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--fg);font-weight:700;display:flex;align-items:center;gap:8px}
+  .card h2:before{content:"";width:4px;height:15px;border-radius:2px;background:var(--acc);display:inline-block}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .kv{background:var(--card2);border-radius:8px;padding:8px 10px}
+  .kv{background:var(--card2);border-radius:14px;padding:10px 12px}
   .kv .k{color:var(--dim);font-size:11px}
-  .kv .v{font-size:15px;font-weight:600;margin-top:2px;word-break:break-all}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .kv .v{font-size:17px;font-weight:600;margin-top:3px;word-break:break-all;letter-spacing:-.2px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
   .row:last-child{border-bottom:0}
   .row label{color:var(--fg)}
-  .row .hint{color:var(--dim);font-size:11px;display:block}
+  .row .hint{color:var(--dim);font-size:11.5px;display:block;margin-top:1px}
   input[type=number],input[type=text],select,textarea{
-    background:var(--card2);border:1px solid var(--line);color:var(--fg);
-    border-radius:8px;padding:8px 10px;font-size:14px;min-width:110px;outline:none}
-  input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+    background:#f5f6f8;border:1px solid transparent;color:var(--fg);
+    border-radius:12px;padding:9px 12px;font-size:14px;min-width:104px;outline:none;transition:.15s}
+  input:focus,select:focus,textarea:focus{border-color:var(--acc);background:#fff;box-shadow:0 0 0 3px rgba(52,130,255,.12)}
   textarea{width:100%;min-height:56px;resize:vertical;font-family:monospace;font-size:12px}
-  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  button{flex:1 1 46%;background:var(--acc);color:#04121d;border:0;border-radius:9px;
-    padding:11px 10px;font-size:14px;font-weight:600;cursor:pointer}
-  button.ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
-  button:active{transform:scale(.98)}
-  .sw{position:relative;width:46px;height:26px;flex:none}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{flex:1 1 44%;background:var(--acc);color:#fff;border:0;border-radius:999px;
+    padding:13px 16px;font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  button.ghost{background:#eef0f3;color:#333}
+  button:active{transform:scale(.97)}
+  .sw{position:relative;width:48px;height:28px;flex:none}
   .sw input{opacity:0;width:0;height:0}
-  .sw span{position:absolute;inset:0;background:#39424f;border-radius:26px;transition:.2s}
-  .sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;
-    background:#fff;border-radius:50%;transition:.2s}
+  .sw span{position:absolute;inset:0;background:#e3e5e9;border-radius:28px;transition:.22s}
+  .sw span:before{content:"";position:absolute;width:24px;height:24px;left:2px;top:2px;
+    background:#fff;border-radius:50%;transition:.22s;box-shadow:0 1px 3px rgba(0,0,0,.18)}
   .sw input:checked + span{background:var(--acc)}
   .sw input:checked + span:before{transform:translateX(20px)}
-  pre{background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:10px;
-    font-size:11px;line-height:1.45;color:#b6c2d1;overflow:auto;max-height:220px;margin:0;white-space:pre-wrap}
-  .tag{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--dim);
-    border-radius:6px;padding:1px 7px;font-size:11px;margin:2px 4px 2px 0}
-  .chip{display:inline-flex;align-items:center;gap:5px;background:var(--card2);border:1px solid var(--line);
-    border-radius:20px;padding:3px 10px;font-size:12px;margin:0 6px 6px 0}
+  pre{background:var(--card2);border-radius:14px;padding:12px;
+    font-size:11.5px;line-height:1.5;color:#5a5f66;overflow:auto;max-height:220px;margin:0;white-space:pre-wrap}
+  .tag{display:inline-block;background:#eef4ff;color:#2f6fe0;
+    border-radius:8px;padding:2px 8px;font-size:11.5px;margin:2px 4px 2px 0}
+  .chip{display:inline-flex;align-items:center;gap:5px;background:var(--card2);
+    border-radius:999px;padding:4px 11px;font-size:12px;margin:0 6px 6px 0;color:#6b7079}
   .chip i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
-  .chip.on i{background:var(--ok);box-shadow:0 0 6px var(--ok)}
-  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000d;
-    color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;
-    transition:.25s;max-width:90%;text-align:center}
+  .chip.on{color:var(--ok)}
+  .chip.on i{background:var(--ok);box-shadow:0 0 0 3px rgba(22,179,100,.15)}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(17,17,17,.9);
+    color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;
+    transition:.25s;max-width:90%;text-align:center;backdrop-filter:blur(8px)}
   .toast.show{opacity:1}
-  .muted{color:var(--dim);font-size:11px}
+  .muted{color:var(--dim);font-size:11.5px}
+  .warnbox{background:#fff5e8;color:#a86200;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-top:10px}
+  .okbox{background:#eafaf1;color:#0d7a45;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-top:10px}
 </style>
 </head>
 <body>
 <h1><span class="dot" id="dot"></span>TiFFany 调优</h1>
 <div class="sub">小米5X · MIUI14 移植 · KernelSU 模块控制台</div>
+
+<div class="card">
+  <h2>设备校验</h2>
+  <div class="grid">
+    <div class="kv"><div class="k">机型</div><div class="v" id="d-model">--</div></div>
+    <div class="kv"><div class="k">设备代号</div><div class="v" id="d-device">--</div></div>
+    <div class="kv"><div class="k">Android</div><div class="v" id="d-android">--</div></div>
+    <div class="kv"><div class="k">SDK</div><div class="v" id="d-sdk">--</div></div>
+  </div>
+  <div id="d-match"></div>
+  <div class="row" style="margin-top:2px"><div><label>严格机型校验</label><span class="hint">不匹配时拒绝应用调优</span></div>
+    <label class="sw"><input type="checkbox" id="c-strict"><span></span></label></div>
+</div>
 
 <div class="card">
   <h2>实时状态</h2>
@@ -217,7 +235,7 @@
 const MOD = "/data/adb/modules/tiffany_tune";
 const CFG = MOD + "/config.conf";
 
-const SW  = [['c-thermal','ENABLE_THERMAL'],['c-lowpower','FORCE_LOW_POWER'],['c-restrict','APP_RESTRICT'],
+const SW  = [['c-strict','DEVICE_STRICT'],['c-thermal','ENABLE_THERMAL'],['c-lowpower','FORCE_LOW_POWER'],['c-restrict','APP_RESTRICT'],
   ['c-tomb','ENABLE_TOMBSTONE'],['c-logd','LOGD_ON'],['c-traced','DISABLE_TRACED'],['c-dropbox','CLEAN_DROPBOX'],
   ['c-statsd','DISABLE_STATSD'],['c-telemetry','PURGE_MIUI_TELEMETRY'],['c-dozewl','CLEAN_DOZE_WHITELIST'],
   ['c-scan','DISABLE_SCAN_ALWAYS'],['c-cachedproc','LIMIT_CACHED_PROCESSES'],['c-nfc','DISABLE_NFC'],
@@ -230,6 +248,7 @@ const SEL = [['c-cpu','CPU_MAX_FREQ'],['c-chg','CHARGE_LIMIT_UA'],['c-anim','ANI
 const TXT = [['c-list','APP_RESTRICT_LIST'],['c-wl','TOMBSTONE_WHITELIST']];
 
 let RAW = {};
+let DEV_MATCH = true;
 
 function toast(msg){
   const t = document.getElementById('toast');
@@ -262,6 +281,11 @@ function sections(out){
 
 async function refresh(){
   const script = `
+echo "@@DEVICE"
+getprop ro.product.model
+getprop ro.product.device
+getprop ro.build.version.release
+getprop ro.build.version.sdk
 echo "@@ZRAM"
 cat /sys/block/zram0/disksize 2>/dev/null
 echo "@@MEM"
@@ -294,6 +318,20 @@ echo "--- tombstone ---"; tail -n 5 /data/local/tmp/tiffany-tombstone.log 2>/dev
 `;
   const r = await exec(script);
   const g = sections(r.stdout);
+
+  // 设备校验
+  const dv = g("DEVICE").split("\n");
+  const dModel = (dv[0]||'').trim(), dDev = (dv[1]||'').trim();
+  document.getElementById('d-model').textContent = dModel || '--';
+  document.getElementById('d-device').textContent = dDev || '--';
+  document.getElementById('d-android').textContent = (dv[2]||'').trim() || '--';
+  document.getElementById('d-sdk').textContent = (dv[3]||'').trim() || '--';
+  DEV_MATCH = /tiffany/i.test(dDev) || /(Mi\s*5X|MI\s*5X|MDE2|5X)/i.test(dModel);
+  const dmEl = document.getElementById('d-match');
+  dmEl.className = DEV_MATCH ? 'okbox' : 'warnbox';
+  dmEl.textContent = DEV_MATCH
+    ? '机型校验通过：小米5X (tiffany)'
+    : '警告：当前机型不是小米5X(tiffany)，功能可能不适配，谨慎应用';
 
   const zram = parseInt(g("ZRAM")) || 0;
   document.getElementById('s-zram').textContent = zram ? fmtMB(zram) : "未启用";
@@ -398,6 +436,7 @@ async function saveApply(){
   TXT.forEach(([id,key])=>{ setRaw(key, '"' + document.getElementById(id).value.trim().replace(/\s+/g,' ') + '"'); });
 
   const ORDER = [
+    'DEVICE_STRICT',
     'ZRAM_SIZE_MB','ZRAM_PAGE_CLUSTER','CPU_MAX_FREQ','CHARGE_LIMIT_UA','ENABLE_THERMAL',
     'THERMAL_T1','THERMAL_T2','THERMAL_T3','ANIM_SCALE','DISABLE_BLUR','FORCE_LOW_POWER','DEBLOAT_LEVEL',
     'APP_RESTRICT','RESTRICT_TIER','APP_RESTRICT_LIST','APP_IM_LIST','FREEZE_COMPAT',
@@ -409,6 +448,7 @@ async function saveApply(){
     'DISABLE_NETWORK_RECOMMENDATIONS','LMK_MILD','ART_COMPILE','ART_MIN_LEVEL','ART_COMPILE_LIST','ENABLE_FSTRIM'
   ];
   const DEF = {
+    DEVICE_STRICT:'0',
     ZRAM_PAGE_CLUSTER:'0', THERMAL_T1:'70000', THERMAL_T2:'76000', THERMAL_T3:'82000',
     APP_IM_LIST:'"com.tencent.mm com.tencent.tim com.tencent.mobileqq"', FREEZE_COMPAT:'1',
     TOMBSTONE_INTERVAL:'30', TOMBSTONE_SKIP_PREFIX:'"com.android. com.miui. com.xiaomi. android com.google.android.gms"',
@@ -427,6 +467,11 @@ async function saveApply(){
   const b64 = btoa(unescape(encodeURIComponent(content)));
   const r = await exec(`echo '${b64}' | base64 -d > ${CFG} && chmod 644 ${CFG} && echo OK`);
   if((r.stdout||'').trim() !== 'OK'){ toast("写入失败"); return; }
+  if(document.getElementById('c-strict').checked && !DEV_MATCH){
+    toast("机型不匹配，严格模式已拒绝应用");
+    await refresh();
+    return;
+  }
   toast("已保存，正在应用…");
   await exec(`sh ${MOD}/tune.sh apply`);
   await restartDaemon('thermal', true);
